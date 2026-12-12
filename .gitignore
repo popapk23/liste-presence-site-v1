@@ -1,0 +1,77 @@
+# ==============================================================================
+# CONFIGURATION GITIGNORE INVERSÉE (SÉCURISÉE)
+# ==============================================================================
+
+# 1. On ignore TOUT par défaut
+*
+
+# 2. Liste blanche : On ne garde que la structure et les fichiers de config essentiels
+!.gitignore
+!CLAUDE.md
+!DOCS.md
+!package.json
+!package-lock.json
+!docker-compose.yml
+!.claude/
+!docs/
+!frontend/
+!backend/
+!dns/
+!dns/**
+
+# 3. On autorise la récursion dans les dossiers gardés
+!.claude/**
+!docs/**
+!frontend/**
+!backend/**
+!dns/**
+
+# ==============================================================================
+# PROTECTION DES DONNÉES SENSIBLES ET INUTILES (S'applique partout)
+# ==============================================================================
+
+# --- DÉPENDANCES (Frontend, Backend et Racine) ---
+**/node_modules/
+**/.pnpm-store/
+**/bower_components/
+
+# --- SECRETS ET ENVIRONNEMENT (Interdiction stricte) ---
+**/.env
+**/.env.local
+**/.env.development.local
+**/.env.test.local
+**/.env.production.local
+!.env.example
+
+# --- PERSISTANCE / BASE DE DONNÉES (On ne versionne pas les données) ---
+**/*.sqlite
+**/*.sqlite-journal
+**/*.sqlite-wal
+**/*.sqlite.bak*
+**/*.bak
+**/*.bak-*
+
+# --- CONFIGURATION LOCALE DU DNS (spécifique à chaque machine) ---
+dns/config.json
+
+# --- BUILDS ET CACHES (Fichiers générés automatiquement) ---
+**/dist/
+**/build/
+**/.next/
+**/.vite/
+**/.cache/
+**/.eslintcache
+
+# --- LOGS ET FICHIERS TEMPORAIRES ---
+**/*.log
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+
+# --- SYSTÈME ET IDE ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

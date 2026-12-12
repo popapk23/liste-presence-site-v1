@@ -1,0 +1,36 @@
+import api from './api';
+
+/**
+ * Service de gestion des sessions de présence.
+ * Endpoints alignés avec le backend :
+ *  - POST /api/sessions            { cours_name, date }
+ *  - PUT  /api/sessions/:id/toggle (bascule automatique, sans corps)
+ *  - GET  /api/sessions/active
+ */
+export const sessionService = {
+  /**
+   * Crée une nouvelle session de présence.
+   * @param {Object} sessionData - { cours_name, date }
+   */
+  async create(sessionData) {
+    const response = await api.post('/sessions', sessionData);
+    return response.data;
+  },
+
+  /**
+   * Active ou désactive une session (bascule automatique côté backend).
+   * @param {string|number} sessionId - ID de la session.
+   */
+  async toggleStatus(sessionId) {
+    const response = await api.put(`/sessions/${sessionId}/toggle`);
+    return response.data;
+  },
+
+  /**
+   * Récupère la session actuellement active.
+   */
+  async getActive() {
+    const response = await api.get('/sessions/active');
+    return response.data;
+  },
+};

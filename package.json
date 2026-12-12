@@ -1,0 +1,13 @@
+{
+  "name": "project-root",
+  "private": true,
+  "scripts": {
+    "dns": "node dns/server.js"
+  },
+  "onlyBuiltDependencies": [
+    "sqlite3"
+  ],
+  "dependencies": {
+    "sqlite3": "6.0.1"
+  }
+}

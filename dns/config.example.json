@@ -1,0 +1,13 @@
+{
+  "domain": "presence.lan",
+  "aliases": ["liste-presence.lan"],
+  "wildcard": true,
+  "ttl": 60,
+  "port": 53,
+  "bind": "0.0.0.0",
+  "host": "auto",
+  "interface": "",
+  "upstreams": [],
+  "allowPublicClients": false,
+  "debug": false
+}

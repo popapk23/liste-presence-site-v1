@@ -1,0 +1,30 @@
+services:
+  backend:
+    build: ./backend
+    container_name: presence-backend
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_PATH=/app/data/database.sqlite
+      - NODE_ENV=production
+    volumes:
+      - ./backend/data:/app/data
+    networks:
+      - presence-network
+
+  frontend:
+    build: ./frontend
+    container_name: presence-frontend
+    ports:
+      - "80:80"
+    volumes:
+      # URL de l'API modifiable sans reconstruire l'image (voir le fichier)
+      - ./frontend/public/config.js:/usr/share/nginx/html/config.js:ro
+    depends_on:
+      - backend
+    networks:
+      - presence-network
+
+networks:
+  presence-network:
+    driver: bridge
