@@ -1,11 +1,10 @@
 import { useState, useCallback } from 'react';
-import api from '../services/api';
 import { userService } from '../services/user.service';
+import { getApiErrorMessage } from '../utils/apiError';
 
 /**
- * Hook pour la gestion des utilisateurs.
- * Permet la récupération de la liste, la création (username/password/role)
- * et l'importation massive ({ users: [...] }).
+ * Hook de gestion des utilisateurs.
+ * Centralise les appels API (via userService) et l'état de la liste.
  */
 export const useUserManagement = () => {
   const [users, setUsers] = useState([]);
@@ -13,17 +12,17 @@ export const useUserManagement = () => {
   const [error, setError] = useState(null);
 
   /**
-   * Récupère la liste des utilisateurs
+   * Récupère la liste complète des utilisateurs.
    */
   const getUsers = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get('/users');
-      setUsers(response.data);
-      return response.data;
+      const data = await userService.list();
+      setUsers(data || []);
+      return data;
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la récupération des utilisateurs';
+      const message = getApiErrorMessage(err, 'Erreur lors de la récupération des utilisateurs');
       setError(message);
       throw new Error(message);
     } finally {
@@ -32,22 +31,21 @@ export const useUserManagement = () => {
   }, []);
 
   /**
-   * Crée un nouvel utilisateur
-   * @param {Object} userData - { username, password, role } ('eleve' ou 'delegue')
+   * Crée un utilisateur et l'ajoute à la liste locale.
+   * @param {{username: string, password: string, role: string}} userData
    */
   const createUser = useCallback(async (userData) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.post('/users', userData);
-      // Mise à jour locale de la liste
-      setUsers((prev) => [
-        ...prev.filter((u) => u.id !== response.data.id),
-        response.data,
+      const created = await userService.create(userData);
+      setUsers((previous) => [
+        ...previous.filter((item) => item.id !== created.id),
+        created,
       ]);
-      return response.data;
+      return created;
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la création de l\'utilisateur';
+      const message = getApiErrorMessage(err, 'Erreur lors de la création de l\'utilisateur');
       setError(message);
       throw new Error(message);
     } finally {
@@ -56,20 +54,21 @@ export const useUserManagement = () => {
   }, []);
 
   /**
-   * Met à jour un utilisateur
-   * @param {string|number} id - ID de l'utilisateur
-   * @param {Object} userData - Données de mise à jour
+   * Met à jour un utilisateur et fusionne le résultat dans la liste locale.
+   * @param {string|number} id
+   * @param {Object} userData
    */
   const updateUser = useCallback(async (id, userData) => {
     setLoading(true);
     setError(null);
     try {
       const updatedUser = await userService.update(id, userData);
-      // Mise à jour locale de la liste (fusion pour conserver created_at non renvoyé)
-      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...updatedUser } : u)));
+      setUsers((previous) =>
+        previous.map((item) => (item.id === id ? { ...item, ...updatedUser } : item))
+      );
       return updatedUser;
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la modification de l\'utilisateur';
+      const message = getApiErrorMessage(err, 'Erreur lors de la modification de l\'utilisateur');
       setError(message);
       throw new Error(message);
     } finally {
@@ -78,19 +77,18 @@ export const useUserManagement = () => {
   }, []);
 
   /**
-   * Supprime un utilisateur
-   * @param {string|number} id - ID de l'utilisateur
+   * Supprime un utilisateur de la liste locale après confirmation serveur.
+   * @param {string|number} id
    */
   const deleteUser = useCallback(async (id) => {
     setLoading(true);
     setError(null);
     try {
       await userService.delete(id);
-      // Mise à jour locale de la liste pour refléter la suppression immédiatement
-      setUsers((prev) => prev.filter((u) => u.id !== id));
+      setUsers((previous) => previous.filter((item) => item.id !== id));
       return { success: true };
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la suppression de l\'utilisateur';
+      const message = getApiErrorMessage(err, 'Erreur lors de la suppression de l\'utilisateur');
       setError(message);
       throw new Error(message);
     } finally {
@@ -99,27 +97,26 @@ export const useUserManagement = () => {
   }, []);
 
   /**
-   * Importation massive d'utilisateurs.
-   * @param {Object|Array} importData - Tableau d'utilisateurs ou objet { users: [...] }
-   *        (le backend attend un JSON { users: [...] }, pas un FormData)
+   * Importe plusieurs utilisateurs puis recharge la liste complète.
+   * @param {Array|{users: Array}} importData
    */
   const importUsers = useCallback(async (importData) => {
     setLoading(true);
     setError(null);
     try {
       const payload = Array.isArray(importData) ? { users: importData } : importData;
-      const response = await api.post('/users/import', payload);
-      // On rafraîchit la liste complète après un import
-      await getUsers();
-      return response.data;
+      const result = await userService.importMany(payload);
+      const refreshedUsers = await userService.list();
+      setUsers(refreshedUsers || []);
+      return result;
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de l\'importation massive';
+      const message = getApiErrorMessage(err, 'Erreur lors de l\'importation massive');
       setError(message);
       throw new Error(message);
     } finally {
       setLoading(false);
     }
-  }, [getUsers]);
+  }, []);
 
   return {
     users,

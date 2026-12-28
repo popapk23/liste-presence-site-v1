@@ -42,6 +42,27 @@ const confirmPresence = (sessionId, userId) => {
 };
 
 /**
+ * Retire la présence confirmée d'un utilisateur pour une session donnée.
+ * Permet au délégué d'annuler une confirmation frauduleuse.
+ * L'élève pourra de nouveau confirmer tant que la session est active.
+ * @param {number} sessionId - ID de la session.
+ * @param {number} userId - ID de l'utilisateur dont la présence est retirée.
+ * @returns {boolean} True si une présence a été supprimée, false sinon.
+ * @throws {Error} Si la session n'existe pas.
+ */
+const removePresence = (sessionId, userId) => {
+    const session = db.prepare('SELECT id FROM sessions WHERE id = ?').get(sessionId);
+    if (!session) {
+        throw new Error('Séance non trouvée.');
+    }
+
+    const result = db
+        .prepare('DELETE FROM presences WHERE session_id = ? AND user_id = ?')
+        .run(sessionId, userId);
+    return result.changes > 0;
+};
+
+/**
  * Récupère la liste des utilisateurs présents pour une session donnée.
  * @param {number} sessionId - ID de la session.
  * @returns {Array} Liste des utilisateurs présents.
@@ -75,6 +96,7 @@ const getPresenceHistoryByUser = (userId) => {
 
 module.exports = {
     confirmPresence,
+    removePresence,
     getPresencesBySession,
     getPresenceHistoryByUser
 };

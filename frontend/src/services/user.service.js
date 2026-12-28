@@ -5,6 +5,7 @@ import api from './api';
  * Endpoints alignés avec le backend :
  *  - POST   /api/users        { username, password, role } (délégué)
  *  - GET    /api/users        (délégué)
+ *  - POST   /api/users/import { users: [...] } (délégué)
  *  - PUT    /api/users/:id    { username?, password? } (délégué ou propriétaire)
  *  - DELETE /api/users/:id    (délégué)
  */
@@ -24,6 +25,16 @@ export const userService = {
    */
   async list() {
     const response = await api.get('/users');
+    return response.data;
+  },
+
+  /**
+   * Importe plusieurs utilisateurs en une seule requête.
+   * @param {{users: Array<{username: string, password: string, role: string}>}} payload
+   * @returns {Promise<{message: string}>}
+   */
+  async importMany(payload) {
+    const response = await api.post('/users/import', payload);
     return response.data;
   },
 

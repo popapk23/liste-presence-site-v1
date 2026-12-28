@@ -81,4 +81,49 @@ describe('E2E User Journey', () => {
             ])
         );
     });
+
+    test('Retrait d\'une présence frauduleuse par le délégué', async () => {
+        // 7. Un élève ne peut pas retirer une présence (route réservée au délégué)
+        const forbiddenRes = await request(app)
+            .delete(`/api/sessions/${sessionId}/presences/${studentId}`)
+            .set('Authorization', `Bearer ${studentToken}`);
+
+        expect(forbiddenRes.status).toBe(403);
+
+        // Sans jeton, la route est également refusée
+        const unauthorizedRes = await request(app)
+            .delete(`/api/sessions/${sessionId}/presences/${studentId}`);
+
+        expect(unauthorizedRes.status).toBe(401);
+
+        // 8. Le délégué retire la présence confirmée
+        const removeRes = await request(app)
+            .delete(`/api/sessions/${sessionId}/presences/${studentId}`)
+            .set('Authorization', `Bearer ${delegateToken}`);
+
+        expect(removeRes.status).toBe(200);
+        expect(removeRes.body).toEqual({ message: 'Présence retirée avec succès.' });
+
+        // 9. La liste des présents et l'historique de l'élève sont mis à jour
+        const listAfterRemoveRes = await request(app)
+            .get(`/api/sessions/${sessionId}/presences`)
+            .set('Authorization', `Bearer ${delegateToken}`);
+
+        expect(listAfterRemoveRes.status).toBe(200);
+        expect(listAfterRemoveRes.body).toEqual([]);
+
+        const historyRes = await request(app)
+            .get('/api/presences/my-history')
+            .set('Authorization', `Bearer ${studentToken}`);
+
+        expect(historyRes.status).toBe(200);
+        expect(historyRes.body).toEqual([]);
+
+        // 10. Retirer une présence inexistante renvoie 404
+        const missingRes = await request(app)
+            .delete(`/api/sessions/${sessionId}/presences/${studentId}`)
+            .set('Authorization', `Bearer ${delegateToken}`);
+
+        expect(missingRes.status).toBe(404);
+    });
 });

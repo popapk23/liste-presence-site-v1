@@ -51,4 +51,22 @@ describe('PresenceService', () => {
             presenceService.confirmPresence(9999, userId);
         }).toThrow('Session non trouvée.');
     });
+
+    test('doit retirer la présence confirmée d\'un élève', () => {
+        const removed = presenceService.removePresence(sessionId, userId);
+
+        expect(removed).toBe(true);
+        expect(presenceService.getPresencesBySession(sessionId)).toHaveLength(0);
+        expect(presenceService.getPresenceHistoryByUser(userId)).toHaveLength(0);
+    });
+
+    test('doit signaler l\'absence de présence à retirer', () => {
+        expect(presenceService.removePresence(sessionId, userId)).toBe(false);
+    });
+
+    test('doit refuser le retrait si la session n\'existe pas', () => {
+        expect(() => {
+            presenceService.removePresence(9999, userId);
+        }).toThrow('Séance non trouvée.');
+    });
 });

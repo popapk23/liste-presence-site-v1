@@ -1,31 +1,49 @@
 # Architecture Frontend - React & Tailwind CSS
 
 ## 1. Structure du Projet (/frontend)
-- `/frontend/src/components`: Composants UI atomiques et réutilisables.
-- `/frontend/src/hooks`: Custom Hooks pour la logique métier (Séparation UI/Logique).
-- `/frontend/src/pages`: Pages principales (Login, DashboardDélégué, DashboardÉlève).
+- `/frontend/src/components`: Composants UI réutilisables, organisés par espace (`layout`, `delegue`, `eleve`, `routing`, `ui`). Un composant par fichier.
+- `/frontend/src/hooks`: Custom Hooks pour la logique métier (Séparation UI/Logique), organisés par espace (`delegue`, `eleve`) et hooks transverses (`useAuth`, `useLoginForm`, `useDashboardShell`, gestion des séances/utilisateurs).
+- `/frontend/src/pages`: Pages dédiées par espace (`delegue/`, `eleve/`) et page `Login`.
 - `/frontend/src/services`: Appels API vers le backend.
-- `/frontend/src/context`: Gestion de l'état global (Auth, Session).
+- `/frontend/src/context`: Gestion de l'état global d'authentification (`AuthProvider`, `updateCurrentUser`).
+- `/frontend/src/utils`: Utilitaires purs (rôles, présences, dates, pagination, erreurs API, import utilisateurs).
 
-## 2. Organisation UI (Pages)
+## 2. Organisation UI (Routes et Pages)
+
+### Routage (`src/App.jsx`)
+- `/` et `*` $\rightarrow$ `HomeRedirect` (accueil selon le rôle, sinon `/login`).
+- `/login` : si déjà connecté, redirection vers l'espace personnel.
+- Routes protégées par `ProtectedRoute` (vérification du rôle, redirection vers l'espace personnel en cas de rôle incorrect).
+- Anciennes URL `/dashboard-delegue` et `/dashboard-eleve` redirigées vers les nouvelles routes.
+
+### Interface Délégué (`DelegueLayout`, menu latéral)
+- `/delegue/seances` : liste des séances, modale « Nouvelle séance » puis redirection vers la fiche créée.
+- `/delegue/seances/:sessionId` : fiche séance $\rightarrow$ Ouvrir/Fermer, présents rafraîchis automatiquement (polling 5 s, suspendu si l'onglet est masqué), retrait d'une présence confirmée via modale de confirmation (anti-fraude), export PDF unique, suppression via modale dédiée.
+- `/delegue/utilisateurs` : tableau (recherche, pagination), ajout et import CSV/JSON via deux modales séparées, modification, suppression avec confirmation.
+
+### Interface Élève (`EleveLayout`, menu de navigation)
+- `/eleve/presence` : séance active (polling 15 s), confirmation unique, statut « déjà confirmé » persistant au rechargement (dérivé de l'historique et resynchronisé par le polling).
+- `/eleve/historique` : historique personnel des présences.
+- `/eleve/compte` : modification de l'identifiant et du mot de passe.
 
 ### Page Connexion
-- Formulaire simple $\rightarrow$ Redirection selon le rôle.
+- Formulaire simple $\rightarrow$ `useLoginForm` $\rightarrow$ redirection selon le rôle.
 
-### Interface Délégué
-- Liste des séances $\rightarrow$ Bouton "Nouvelle Séance".
-- Vue détaillée d'une séance $\rightarrow$ Bouton "Ouvrir/Fermer" $\rightarrow$ Liste des présents en temps réel.
-- Bouton "Exporter PDF".
-
-### Interface Élève
-- État de la session active $\rightarrow$ Bouton "Confirmer ma présence".
-- Historique personnel des présences.
+### Navigation mobile
+- Le menu latéral est remplacé par un tiroir accessible via un bouton menu.
 
 ## 3. Logique de Séparation
 Exemple de flux pour la confirmation de présence :
-- **Composant UI** : Bouton "Confirmer" $\rightarrow$ appelle `usePresence()`.
-- **Custom Hook (`usePresence`)** : Gère l'appel API $\rightarrow$ Gère le state `loading` $\rightarrow$ Gère le message de succès/erreur.
-- **Service API** : Effectue la requête `POST /api/presences/confirm`.
+- **Composant UI** (`PresenceStatusCard`, `PresencePage`) : bouton « Confirmer ma présence » $\rightarrow$ `useStudentPresence()`.
+- **Custom Hook (`useStudentPresence`)** : gère les appels API, les états `checking`/`confirming`/`feedback`/`error`, la mise à jour optimiste et la resynchronisation silencieuse de l'historique.
+- **Service API** : effectue la requête `POST /api/presences/confirm` via `presenceService`.
+
+Les composants de production n'appellent jamais `api` ou un service directement : toute logique métier et tout accès réseau passent par un hook.
+
+### Tests frontend
+- `pnpm --filter frontend test:unit` : tests Node des utilitaires (`tests/unit/`).
+- `pnpm --filter frontend test:hooks` : tests des hooks React dans Chrome headless avec adaptateur Axios simulé (`tests/hooks/`).
+- `pnpm --filter frontend test:e2e` : parcours complet front + back + SQLite isolée (`tests/e2e/`).
 
 ## 4. Communication Frontend / Backend (URL de l'API)
 

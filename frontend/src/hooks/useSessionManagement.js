@@ -1,10 +1,13 @@
-import { useState, useCallback, useEffect } from 'react';
-import api from '../services/api';
+import { useState, useCallback } from 'react';
+import { sessionService } from '../services/session.service';
+import { isSessionOpen } from '../utils/presence';
+import { getApiErrorMessage } from '../utils/apiError';
 
 /**
- * Hook pour la gestion des séances de présence.
- * Gère la création, l'ouverture/fermeture (PUT /sessions/:id/toggle)
- * et la récupération de la séance active.
+ * Hook de gestion des séances de présence.
+ * Gère la liste des séances, la séance active, la création, l'ouverture/fermeture
+ * et la suppression. Aucun chargement automatique n'est déclenché ici :
+ * chaque page appelle explicitement la méthode dont elle a besoin.
  */
 export const useSessionManagement = () => {
   const [activeSession, setActiveSession] = useState(null);
@@ -13,43 +16,45 @@ export const useSessionManagement = () => {
   const [error, setError] = useState(null);
 
   /**
-   * Récupère la séance actuellement active
+   * Récupère la séance actuellement active.
+   * @param {{silent?: boolean}} [options] - silent évite de modifier l'état loading (polling).
    */
-  const getActiveSession = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const getActiveSession = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError(null);
     try {
-      const response = await api.get('/sessions/active');
-      setActiveSession(response.data);
-      return response.data;
+      const data = await sessionService.getActive();
+      setActiveSession(data || null);
+      return data;
     } catch (err) {
-      // Si aucune session active, le backend renvoie 404, on traite cela comme null
-      if (err.response?.status === 404) {
+      // Le backend renvoie 404 quand aucune séance n'est ouverte : cas normal.
+      if (err?.response?.status === 404) {
         setActiveSession(null);
         return null;
       }
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la récupération de la séance active';
-      setError(message);
+      const message = getApiErrorMessage(err, 'Erreur lors de la récupération de la séance active');
+      if (!silent) setError(message);
       throw new Error(message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   /**
    * Récupère toutes les séances (ouvertes et fermées).
-   * Nécessaire pour pouvoir rouvrir une séance créée fermée
-   * (GET /sessions/active ne renvoie que les séances ouvertes).
    */
   const getSessions = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get('/sessions');
-      setSessions(response.data);
-      return response.data;
+      const data = await sessionService.list();
+      const list = data || [];
+      setSessions(list);
+      const currentActive = list.find(isSessionOpen) || null;
+      setActiveSession(currentActive);
+      return list;
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la récupération des séances';
+      const message = getApiErrorMessage(err, 'Erreur lors de la récupération des séances');
       setError(message);
       throw new Error(message);
     } finally {
@@ -58,19 +63,21 @@ export const useSessionManagement = () => {
   }, []);
 
   /**
-   * Crée une nouvelle séance
-   * @param {Object} sessionData - { cours_name, date }
+   * Crée une séance (toujours fermée à la création) et l'ajoute à la liste locale.
+   * @param {{cours_name: string, date: string}} sessionData
    */
   const createSession = useCallback(async (sessionData) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.post('/sessions', sessionData);
-      // La séance est créée fermée (is_active: 0) : on ne la considère pas
-      // comme séance active tant qu'elle n'est pas ouverte.
-      return response.data;
+      const created = await sessionService.create(sessionData);
+      setSessions((previous) => [
+        created,
+        ...previous.filter((item) => String(item.id) !== String(created.id)),
+      ]);
+      return created;
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la création de la séance';
+      const message = getApiErrorMessage(err, 'Erreur lors de la création de la séance');
       setError(message);
       throw new Error(message);
     } finally {
@@ -79,53 +86,55 @@ export const useSessionManagement = () => {
   }, []);
 
   /**
-   * Bascule l'état ouvert/fermé de la séance dont l'ID est passé.
-   * Le backend ne prend pas de corps : il inverse simplement l'état actuel.
-   * @param {number} sessionId - ID de la séance à basculer
+   * Bascule l'état ouvert/fermé d'une séance puis resynchronise la liste
+   * (le backend ferme automatiquement les autres séances lors d'une ouverture).
+   * @param {string|number} sessionId
+   * @returns {Promise<{isActive: boolean}>}
    */
   const toggleSession = useCallback(async (sessionId) => {
     setLoading(true);
     setError(null);
     try {
-      await api.put(`/sessions/${sessionId}/toggle`);
-      // Recharge la séance active pour resynchroniser l'état local
-      const updated = await getActiveSession();
-      return updated;
+      const result = await sessionService.toggleStatus(sessionId);
+      const isActive = result?.is_active === 1 || result?.is_active === true;
+      const refreshed = await sessionService.list();
+      const list = refreshed || [];
+      setSessions(list);
+      setActiveSession(list.find(isSessionOpen) || null);
+      return { isActive };
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors du changement d\'état de la séance';
+      const message = getApiErrorMessage(err, 'Erreur lors du changement d\'état de la séance');
       setError(message);
       throw new Error(message);
     } finally {
       setLoading(false);
     }
-  }, [getActiveSession]);
+  }, []);
 
   /**
-   * Supprime une séance et toutes les présences associées.
-   * À utiliser après exportation du rapport PDF.
-   * @param {number} sessionId - ID de la séance à supprimer
+   * Supprime une séance et ses présences.
+   * @param {string|number} sessionId
    */
   const deleteSession = useCallback(async (sessionId) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.delete(`/sessions/${sessionId}`);
-      setActiveSession((prev) => (prev?.id === sessionId ? null : prev));
-      await getActiveSession().catch(() => {});
-      return response.data;
+      const result = await sessionService.delete(sessionId);
+      setSessions((previous) =>
+        previous.filter((item) => String(item.id) !== String(sessionId))
+      );
+      setActiveSession((previous) =>
+        previous && String(previous.id) === String(sessionId) ? null : previous
+      );
+      return result;
     } catch (err) {
-      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la suppression de la séance';
+      const message = getApiErrorMessage(err, 'Erreur lors de la suppression de la séance');
       setError(message);
       throw new Error(message);
     } finally {
       setLoading(false);
     }
-  }, [getActiveSession]);
-
-  // Charger la session active au montage du hook si nécessaire
-  useEffect(() => {
-    getActiveSession().catch(() => {});
-  }, [getActiveSession]);
+  }, []);
 
   return {
     activeSession,

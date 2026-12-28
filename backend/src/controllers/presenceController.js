@@ -27,6 +27,35 @@ const confirmPresence = async (req, res) => {
 };
 
 /**
+ * Retire la présence confirmée d'un utilisateur pour une session.
+ * Réservé aux délégués (vérifié par le middleware checkRole sur la route).
+ * Codes d'erreur : 400 identifiants invalides, 404 séance ou présence introuvable.
+ */
+const removePresence = async (req, res) => {
+    try {
+        const sessionId = Number(req.params.id);
+        const userId = Number(req.params.userId);
+
+        if (!Number.isInteger(sessionId) || sessionId <= 0 || !Number.isInteger(userId) || userId <= 0) {
+            return res.status(400).json({ error: 'Identifiants de séance ou d\'utilisateur invalides.' });
+        }
+
+        const removed = presenceService.removePresence(sessionId, userId);
+        if (!removed) {
+            return res.status(404).json({ error: 'Aucune présence trouvée pour cet utilisateur dans cette séance.' });
+        }
+
+        res.status(200).json({ message: 'Présence retirée avec succès.' });
+    } catch (error) {
+        if (error.message === 'Séance non trouvée.') {
+            return res.status(404).json({ error: error.message });
+        }
+        console.error('Erreur lors du retrait de la présence:', error);
+        res.status(500).json({ error: 'Une erreur interne est survenue.' });
+    }
+};
+
+/**
  * Récupère la liste des présents pour une session.
  */
 const getPresencesBySession = async (req, res) => {
@@ -66,6 +95,7 @@ const getMyPresenceHistory = async (req, res) => {
 
 module.exports = {
     confirmPresence,
+    removePresence,
     getPresencesBySession,
     getMyPresenceHistory
 };

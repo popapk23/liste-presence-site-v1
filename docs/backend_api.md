@@ -173,6 +173,7 @@ L'accès aux routes protégées nécessite un jeton JSON Web Token (JWT).
 | :--- | :--- | :--- | :--- |
 | `/presences/confirm` | `POST` | Authentifié | Confirmation de présence pour la séance active |
 | `/sessions/:id/presences` | `GET` | Délégué | Liste des présences pour une séance spécifique |
+| `/sessions/:id/presences/:userId` | `DELETE` | Délégué | Retrait d'une présence confirmée (anti-fraude) |
 | `/presences/my-history` | `GET` | Authentifié | Historique des présences de l'utilisateur connecté |
 
 **Réponse : `POST /presences/confirm` (`201 Created`)**
@@ -209,6 +210,14 @@ L'accès aux routes protégées nécessite un jeton JSON Web Token (JWT).
   }
 ]
 ```
+
+**Réponse : `DELETE /sessions/10/presences/2` (`200 OK`)**
+```json
+{
+  "message": "Présence retirée avec succès."
+}
+```
+> Route réservée au délégué (`401` sans jeton, `403` pour un élève). Erreurs : `400` identifiants invalides, `404` séance ou présence introuvable. La présence retirée disparaît de la liste des présents, de l'historique de l'élève et des exports PDF. L'élève peut de nouveau confirmer tant que la séance est active.
 
 ### 2.5 Exportation de Données
 | Endpoint | Méthode | Accès | Description |

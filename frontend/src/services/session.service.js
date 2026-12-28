@@ -3,11 +3,22 @@ import api from './api';
 /**
  * Service de gestion des sessions de présence.
  * Endpoints alignés avec le backend :
- *  - POST /api/sessions            { cours_name, date }
- *  - PUT  /api/sessions/:id/toggle (bascule automatique, sans corps)
+ *  - GET  /api/sessions             (délégué)
+ *  - POST /api/sessions             { cours_name, date }
+ *  - PUT  /api/sessions/:id/toggle  (bascule automatique, sans corps)
  *  - GET  /api/sessions/active
+ *  - DELETE /api/sessions/:id
  */
 export const sessionService = {
+  /**
+   * Récupère toutes les séances (ouvertes et fermées).
+   * @returns {Promise<Array>}
+   */
+  async list() {
+    const response = await api.get('/sessions');
+    return response.data;
+  },
+
   /**
    * Crée une nouvelle session de présence.
    * @param {Object} sessionData - { cours_name, date }

@@ -1,41 +1,18 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
+import React from 'react';
+import { Navigate } from 'react-router-dom';
+import { useLoginForm } from '../hooks/useLoginForm';
 
 /**
  * Page de Connexion
  * Interface permettant à l'utilisateur (élève ou délégué) de s'authentifier.
+ * Toute la logique (état, appel API, redirection) est déléguée à useLoginForm.
  */
 const Login = () => {
-  const [credentials, setCredentials] = useState({ identifiant: '', motDePasse: '' });
-  const { login, loading, error } = useAuth();
-  const navigate = useNavigate();
+  const { credentials, loading, error, handleChange, handleSubmit, redirectTo } = useLoginForm();
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setCredentials((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    // Le hook useAuth et le backend attendent { username, password }
-    const result = await login({
-      username: credentials.identifiant,
-      password: credentials.motDePasse
-    });
-
-    if (result.success) {
-      const { role } = result.user;
-      if (role === 'delegue') {
-        navigate('/dashboard-delegue');
-      } else if (role === 'eleve') {
-        navigate('/dashboard-eleve');
-      } else {
-        console.error('Rôle utilisateur inconnu:', role);
-      }
-    }
-  };
+  if (redirectTo) {
+    return <Navigate to={redirectTo} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">

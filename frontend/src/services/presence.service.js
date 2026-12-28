@@ -3,9 +3,10 @@ import api from './api';
 /**
  * Service de gestion des présences.
  * Endpoints alignés avec le backend :
- *  - POST /api/presences/confirm
- *  - GET  /api/sessions/:id/presences
- *  - GET  /api/presences/my-history
+ *  - POST   /api/presences/confirm
+ *  - GET    /api/sessions/:id/presences
+ *  - DELETE /api/sessions/:id/presences/:userId
+ *  - GET    /api/presences/my-history
  */
 export const presenceService = {
   /**
@@ -23,6 +24,17 @@ export const presenceService = {
    */
   async listBySession(sessionId) {
     const response = await api.get(`/sessions/${sessionId}/presences`);
+    return response.data;
+  },
+
+  /**
+   * Retire la présence confirmée d'un utilisateur pour une session (délégué).
+   * @param {string|number} sessionId - ID de la session.
+   * @param {string|number} userId - ID de l'utilisateur.
+   * @returns {Promise<{message: string}>}
+   */
+  async remove(sessionId, userId) {
+    const response = await api.delete(`/sessions/${sessionId}/presences/${userId}`);
     return response.data;
   },
 

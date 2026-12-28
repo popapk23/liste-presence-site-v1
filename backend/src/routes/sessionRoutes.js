@@ -26,4 +26,7 @@ router.get('/active', sessionController.getActiveSession);
 // Liste des présences pour une séance donnée
 router.get('/:id/presences', presenceController.getPresencesBySession);
 
+// Retirer la présence confirmée d'un utilisateur pour une séance - Réservé aux délégués
+router.delete('/:id/presences/:userId', authMiddleware, checkRole('delegue'), presenceController.removePresence);
+
 module.exports = router;
