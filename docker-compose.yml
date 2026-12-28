@@ -6,9 +6,11 @@ services:
       - "3000:3000"
     environment:
       - DATABASE_PATH=/app/data/database.sqlite
+      - LOG_DIR=/app/logs
       - NODE_ENV=production
     volumes:
       - ./backend/data:/app/data
+      - ./logs:/app/logs
     networks:
       - presence-network
 

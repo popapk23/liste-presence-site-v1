@@ -6,6 +6,8 @@
 - `/backend/services`: Logique metier pure et interactions avec la base de donnees.
 - `/backend/middlewares`: Filtres de securite (Auth, Validation).
 - `/backend/config`: Configuration de la DB et variables d'environnement.
+- `/backend/middlewares/requestLogger.js`: Journalisation de chaque requête HTTP.
+- `/backend/utils/logger.js`: Journalisation applicative, audit et erreurs dans `/logs` (JSON Lines, rotation quotidienne, champs sensibles masqués).
 
 ## 2. Endpoints API (Plan)
 

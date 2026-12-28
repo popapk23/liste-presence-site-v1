@@ -17,6 +17,10 @@ Application web locale de gestion des présences lors de séances de cours. Elle
 - [Base de données](#base-de-données)
 - [Tests](#tests)
 - [Sécurité](#sécurité)
+<<<<<<< HEAD
+=======
+- [Journalisation (logs)](#journalisation-logs)
+>>>>>>> 181891e (ajout du journal logs)
 - [Documentation](#documentation)
 - [Versions et releases](#versions-et-releases)
 
@@ -303,6 +307,33 @@ Les tests E2E frontend démarrent une base SQLite isolée et un serveur backend 
 - Serveur DNS limité par défaut aux adresses IP privées (protection contre les résolveurs ouverts).
 - Configuration sensible (`.env`, `dns/config.json`, base SQLite) ignorée par Git.
 
+<<<<<<< HEAD
+=======
+## Journalisation (logs)
+
+Le backend enregistre automatiquement tous les événements du site dans un dossier `logs/` à la racine du projet, avec rotation quotidienne et affichage simultané dans le terminal :
+
+| Fichier | Contenu |
+| :--- | :--- |
+| `logs/app-AAAA-MM-JJ.log` | Tous les événements : requêtes HTTP, actions métier, avertissements et erreurs |
+| `logs/audit-AAAA-MM-JJ.log` | Événements de sécurité et d'audit : connexions réussies/échouées, créations/modifications/suppressions d'utilisateurs, séances, présences, exports PDF, accès refusés |
+| `logs/error-AAAA-MM-JJ.log` | Erreurs uniquement (erreurs 5xx, exceptions, erreurs de base de données) |
+
+Les entrées sont au format JSON Lines, par exemple :
+
+```json
+{"timestamp":"2026-12-28T20:15:03.512Z","level":"AUDIT","event":"auth_login_success","message":"Connexion réussie pour « delegue »","userId":1,"username":"delegue","role":"delegue","ip":"192.168.1.20"}
+```
+
+Chaque requête HTTP est journalisée avec la méthode, l'URL, le code de statut, la durée, l'adresse IP, l'agent utilisateur et l'utilisateur authentifié éventuel. Les champs sensibles (`password`, `token`, `authorization`, etc.) sont automatiquement masqués (`[Masqué]`) et ne sont jamais écrits dans les logs.
+
+Variables d'environnement optionnelles :
+- `LOG_DIR` : dossier de destination des logs (par défaut `logs/` à la racine) ;
+- `LOG_CONSOLE=false` : désactive l'affichage des logs dans le terminal (les fichiers restent écrits).
+
+En Docker, le dossier `./logs` est monté dans le conteneur backend (`/app/logs`) afin que les journaux soient conservés sur l'hôte. Les fichiers `.log` sont ignorés par Git pour éviter de versionner des données sensibles ; seul le dossier `logs/` est conservé.
+
+>>>>>>> 181891e (ajout du journal logs)
 ## Documentation
 
 - [`DOCS.md`](DOCS.md) — cahier des charges fonctionnel et technique.

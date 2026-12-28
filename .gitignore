@@ -9,6 +9,12 @@
 !.gitignore
 !CLAUDE.md
 !DOCS.md
+!CHANGELOG.md
+!RELEASE_v1.0.0.md
+!RELEASE_v1.0.1.md
+!README.md
+!logs/
+!logs/.gitkeep
 !package.json
 !package-lock.json
 !docker-compose.yml

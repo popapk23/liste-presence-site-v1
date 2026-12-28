@@ -2,11 +2,14 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const db = require('./config/db');
+const { logInfo, logWarn, logError } = require('./utils/logger');
+const requestLogger = require('./middlewares/requestLogger');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middlewares
+app.use(requestLogger);
 app.use(cors());
 app.use(express.json());
 
@@ -27,9 +30,36 @@ app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok' });
 });
 
+// Route inconnue : journalisée puis réponse JSON homogène
+app.use((req, res) => {
+    logWarn('route_not_found', `Route introuvable : ${req.method} ${req.originalUrl}`, {
+        ip: req.ip,
+        method: req.method,
+        path: req.originalUrl,
+    });
+    res.status(404).json({ error: 'Route introuvable.' });
+});
+
+// Gestionnaire d'erreurs global : journalise toute erreur non gérée
+app.use((err, req, res, next) => {
+    logError('unhandled_error', err.message || 'Erreur interne non gérée', {
+        ip: req.ip,
+        method: req.method,
+        path: req.originalUrl,
+        userId: req.user?.id ?? null,
+        role: req.user?.role ?? null,
+        stack: err.stack,
+    });
+    if (res.headersSent) return next(err);
+    res.status(500).json({ error: 'Une erreur interne est survenue.' });
+});
+
 // Lancement du serveur
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Serveur démarré sur le port ${PORT}`);
+    logInfo('server_started', `Serveur démarré sur le port ${PORT}`, {
+        port: PORT,
+        nodeEnv: process.env.NODE_ENV || 'development',
+    });
 });
 
 module.exports = app; // Exporté pour les tests éventuels
