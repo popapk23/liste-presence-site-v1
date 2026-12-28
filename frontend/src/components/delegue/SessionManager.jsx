@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { pdfService } from '../../services/pdf.service';
 
 /**
  * Composant Gestionnaire de Séances
@@ -8,10 +9,13 @@ import React, { useEffect, useState } from 'react';
  * Reçoit le contrôleur useSessionManagement partagé en prop.
  */
 const SessionManager = ({ controller }) => {
-  const { activeSession, sessions, loading, error, createSession, toggleSession, getSessions } = controller || {};
+  const { activeSession, sessions, loading, error, createSession, toggleSession, getSessions, deleteSession } = controller || {};
   const [sessionData, setSessionData] = useState({ cours_name: '', date: '' });
   const [status, setStatus] = useState(null); // { type: 'success'|'error', text }
   const [togglingId, setTogglingId] = useState(null);
+  const [sessionToDelete, setSessionToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [exportingId, setExportingId] = useState(null);
 
   // Charger la liste des séances au montage
   useEffect(() => {
@@ -60,6 +64,41 @@ const SessionManager = ({ controller }) => {
       setStatus({ type: 'error', text: err.message });
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleExport = async (session) => {
+    setStatus(null);
+    setExportingId(session.id);
+    try {
+      await pdfService.downloadPresencePDF(
+        session.id,
+        `liste-presence-${session.cours_name || 'seance'}-${session.id}.pdf`
+      );
+      setStatus({ type: 'success', text: `Export PDF de « ${session.cours_name} » téléchargé.` });
+    } catch (err) {
+      setStatus({ type: 'error', text: err.message || 'Erreur lors de l\'export PDF' });
+    } finally {
+      setExportingId(null);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!sessionToDelete) return;
+    setStatus(null);
+    setDeleting(true);
+    try {
+      await deleteSession(sessionToDelete.id);
+      setStatus({
+        type: 'success',
+        text: `Séance « ${sessionToDelete.cours_name} » supprimée (présences associées supprimées).`,
+      });
+      setSessionToDelete(null);
+      getSessions().catch(() => {});
+    } catch (err) {
+      setStatus({ type: 'error', text: err.message });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -173,17 +212,35 @@ const SessionManager = ({ controller }) => {
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => handleToggle(s)}
-                    disabled={loading && togglingId === s.id}
-                    className={`shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-60 ${
-                      isOpen(s)
-                        ? 'bg-red-50 text-red-600 hover:bg-red-100'
-                        : 'bg-green-50 text-green-700 hover:bg-green-100'
-                    }`}
-                  >
-                    {loading && togglingId === s.id ? 'Traitement...' : isOpen(s) ? 'Fermer' : 'Ouvrir'}
-                  </button>
+                  <div className="shrink-0 flex items-center gap-2">
+                    <button
+                      onClick={() => handleExport(s)}
+                      disabled={exportingId === s.id}
+                      className="px-3 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-60 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                      title="Exporter la liste de présence en PDF"
+                    >
+                      {exportingId === s.id ? 'Export...' : 'Exporter PDF'}
+                    </button>
+                    <button
+                      onClick={() => handleToggle(s)}
+                      disabled={loading && togglingId === s.id}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-60 ${
+                        isOpen(s)
+                          ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                          : 'bg-green-50 text-green-700 hover:bg-green-100'
+                      }`}
+                    >
+                      {loading && togglingId === s.id ? 'Traitement...' : isOpen(s) ? 'Fermer' : 'Ouvrir'}
+                    </button>
+                    <button
+                      onClick={() => { setStatus(null); setSessionToDelete(s); }}
+                      disabled={deleting && sessionToDelete?.id === s.id}
+                      className="px-3 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-60 bg-red-50 text-red-600 hover:bg-red-100"
+                      title="Supprimer la séance et les présences (après exportation)"
+                    >
+                      Supprimer
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -194,6 +251,63 @@ const SessionManager = ({ controller }) => {
           )}
         </div>
       </div>
+
+      {/* Confirmation de suppression (après exportation) */}
+      {sessionToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => !deleting && setSessionToDelete(null)}>
+          <div
+            className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="px-6 py-4 bg-red-600 text-white flex items-center gap-3">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <h3 className="text-lg font-semibold">Supprimer la séance</h3>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-gray-700">
+                Voulez-vous vraiment supprimer la séance{' '}
+                <span className="font-semibold text-gray-900">« {sessionToDelete.cours_name} »</span>
+                {sessionToDelete.date ? (
+                  <span className="text-gray-500"> du {new Date(sessionToDelete.date).toLocaleDateString('fr-FR')}</span>
+                ) : null}
+                {' '}?
+              </p>
+              <p className="mt-2 text-xs text-gray-500">
+                Cette action est irréversible. La séance et toutes les présences associées seront supprimées.
+                Assurez-vous d&apos;avoir exporté le PDF avant de supprimer.
+              </p>
+              <div className="flex justify-end gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setSessionToDelete(null)}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+                  disabled={deleting}
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteConfirm}
+                  disabled={deleting}
+                  className="bg-red-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors disabled:bg-red-300 flex items-center gap-2"
+                >
+                  {deleting && (
+                    <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                  )}
+                  {deleting ? 'Suppression...' : 'Supprimer définitivement'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -63,9 +63,30 @@ const getAllSessions = async (req, res) => {
     }
 };
 
+/**
+ * Supprime une séance et les présences associées.
+ */
+const deleteSession = async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        if (Number.isNaN(id)) {
+            return res.status(400).json({ error: 'ID de séance invalide.' });
+        }
+        const result = sessionService.deleteSession(id);
+        res.status(200).json({ message: 'Séance supprimée avec succès.', ...result });
+    } catch (error) {
+        if (error.message === 'Séance non trouvée') {
+            return res.status(404).json({ error: error.message });
+        }
+        console.error('Erreur lors de la suppression de la séance:', error);
+        res.status(500).json({ error: 'Une erreur interne est survenue.' });
+    }
+};
+
 module.exports = {
     createSession,
     toggleSessionStatus,
     getActiveSession,
-    getAllSessions
+    getAllSessions,
+    deleteSession
 };

@@ -55,9 +55,30 @@ const getAllSessions = () => {
     return db.prepare('SELECT * FROM sessions ORDER BY date DESC, id DESC').all();
 };
 
+/**
+ * Supprime une séance et toutes les présences associées.
+ * À utiliser après exportation du rapport PDF.
+ * @param {number} id - ID de la séance.
+ * @returns {Object} Informations sur la séance supprimée.
+ */
+const deleteSession = (id) => {
+    const session = db.prepare('SELECT id, cours_name, date FROM sessions WHERE id = ?').get(id);
+    if (!session) throw new Error('Séance non trouvée');
+
+    const run = db.transaction((sessionId) => {
+        const presences = db.prepare('DELETE FROM presences WHERE session_id = ?').run(sessionId);
+        const result = db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
+        return { deletedPresences: presences.changes };
+    });
+
+    const outcome = run(id);
+    return { ...session, ...outcome };
+};
+
 module.exports = {
     createSession,
     toggleSessionStatus,
     getActiveSession,
-    getAllSessions
+    getAllSessions,
+    deleteSession
 };

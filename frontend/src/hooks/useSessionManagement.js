@@ -100,6 +100,28 @@ export const useSessionManagement = () => {
     }
   }, [getActiveSession]);
 
+  /**
+   * Supprime une séance et toutes les présences associées.
+   * À utiliser après exportation du rapport PDF.
+   * @param {number} sessionId - ID de la séance à supprimer
+   */
+  const deleteSession = useCallback(async (sessionId) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await api.delete(`/sessions/${sessionId}`);
+      setActiveSession((prev) => (prev?.id === sessionId ? null : prev));
+      await getActiveSession().catch(() => {});
+      return response.data;
+    } catch (err) {
+      const message = err.response?.data?.error || err.response?.data?.message || 'Erreur lors de la suppression de la séance';
+      setError(message);
+      throw new Error(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [getActiveSession]);
+
   // Charger la session active au montage du hook si nécessaire
   useEffect(() => {
     getActiveSession().catch(() => {});
@@ -114,5 +136,6 @@ export const useSessionManagement = () => {
     getSessions,
     createSession,
     toggleSession,
+    deleteSession,
   };
 };

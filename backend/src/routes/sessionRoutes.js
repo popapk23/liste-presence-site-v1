@@ -17,6 +17,9 @@ router.post('/', authMiddleware, checkRole('delegue'), sessionController.createS
 // Basculer l'état actif/inactif d'une séance - Réservé aux délégués
 router.put('/:id/toggle', authMiddleware, checkRole('delegue'), sessionController.toggleSessionStatus);
 
+// Supprimer une séance et ses présences (après exportation) - Réservé aux délégués
+router.delete('/:id', authMiddleware, checkRole('delegue'), sessionController.deleteSession);
+
 // Récupérer la séance en cours
 router.get('/active', sessionController.getActiveSession);
 

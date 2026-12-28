@@ -33,4 +33,13 @@ export const sessionService = {
     const response = await api.get('/sessions/active');
     return response.data;
   },
+
+  /**
+   * Supprime une séance et les présences associées (à utiliser après exportation).
+   * @param {string|number} sessionId - ID de la séance.
+   */
+  async delete(sessionId) {
+    const response = await api.delete(`/sessions/${sessionId}`);
+    return response.data;
+  },
 };
